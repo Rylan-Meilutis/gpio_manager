@@ -175,7 +175,7 @@ Methods
         data = I2C_manager.write_read(addr=0x1A, write_data=b'\x01', read_length=3)
 
 - **block_write_read**:
-   Performs a block write followed by a block read operation.
+   Performs a block write followed by a block read operation, both using the same command (register).
 
    **Parameters**:
 
@@ -194,3 +194,51 @@ Methods
 
         data = I2C_manager.block_write_read(addr=0x1A, command=0x02, write_data=b'\x01', read_length=3)
 
+- **is_open** / **get_bus** / **get_clock_speed**:
+   Return whether the bus is open, its number, and its clock speed in Hz.
+
+- **set_timeout**:
+   Sets the maximum duration of a transaction in milliseconds (10 ms resolution).
+
+   **Example**::
+
+        I2C_manager.set_timeout(100)
+
+- **set_addr_10bit**:
+   Enables or disables 10-bit addressing (raises RuntimeError if the driver doesn't support it).
+
+- **get_capabilities**:
+   Returns a dict of the I2C/SMBus features the driver supports.
+
+   **Example**::
+
+        if I2C_manager.get_capabilities()["smbus_pec"]:
+            I2C_manager.set_smbus_pec(True)
+
+SMBus Methods
+-------------
+These implement the SMBus protocol transactions. `command` is the register / command code.
+
+- **smbus_quick_command** (`addr`, `command`): Sends the R/W bit as the only data.
+
+- **smbus_receive_byte** (`addr`) -> int / **smbus_send_byte** (`addr`, `value`): Read / write one byte without a command.
+
+- **smbus_read_byte** (`addr`, `command`) -> int / **smbus_write_byte** (`addr`, `command`, `value`): Read / write one byte register.
+
+- **smbus_read_word** (`addr`, `command`, `swapped=False`) -> int / **smbus_write_word** (`addr`, `command`, `value`, `swapped=False`):
+   Read / write a 16-bit register. Words are little-endian; set `swapped=True` for big-endian devices.
+
+- **smbus_process_call** (`addr`, `command`, `value`, `swapped=False`) -> int: Writes a word and reads a word back.
+
+- **smbus_block_read** (`addr`, `command`) -> bytes / **smbus_block_write** (`addr`, `command`, `data`):
+   Read / write up to 32 bytes, with the length sent by the device / prefixed automatically.
+
+- **set_smbus_pec** (`pec`): Enables or disables Packet Error Checking.
+
+**Example**::
+
+    i2c = gpio_manager.I2CManager()
+    i2c.open(bus=1)
+    raw_temp = i2c.smbus_read_word(0x48, 0x00, swapped=True)
+    i2c.smbus_write_byte(0x48, 0x01, 0x60)
+    i2c.close()

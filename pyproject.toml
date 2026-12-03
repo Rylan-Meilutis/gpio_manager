@@ -1,12 +1,12 @@
 [project]
 name = "gpio_manager"
-version = "3.2.1"
-description = "Rust bindings for the rppal crate to manage GPIO pins on a Raspberry Pi."
+version = "3.3.0"
+description = "Rust bindings for the rppal crate to manage GPIO, PWM, I2C, SPI and UART on a Raspberry Pi."
 readme = "info.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 
 license = { file = "LICENSE" }
-keywords = ["Raspberry PI 5", "Raspberry PI 4", "GPIO"]
+keywords = ["Raspberry PI 5", "Raspberry PI 4", "GPIO", "PWM", "I2C", "SPI", "UART"]
 authors = [
     {name = "Rylan Meilutis", email = "rylan.meilutis@gmail.com"} ,
 ]
@@ -25,5 +25,5 @@ repository = "https://github.com/Rylan-Meilutis/gpio_manager"
 
 
 [build-system]
-requires = ["maturin>=1.7.4"]
+requires = ["maturin>=1.16,<2.0"]
 build-backend = "maturin"

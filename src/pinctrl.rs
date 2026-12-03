@@ -53,8 +53,7 @@ pub fn execute_pinctrl(args: &[&str]) -> std::io::Result<()> {
     // Check the status of the command execution
     match status {
         Ok(exit_status) if exit_status.success() => Ok(()),
-        Ok(exit_status) => Err(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        Ok(exit_status) => Err(std::io::Error::other(
             format!("pinctrl exited with status: {:?}", exit_status),
         )),
         Err(e) => Err(e),

@@ -1,4 +1,4 @@
-from typing import Optional, Tuple, Callable
+from typing import Optional, Tuple, Callable, List
 
 
 class GPIOManager:
@@ -26,7 +26,8 @@ class GPIOManager:
     TriggerEdge.BOTH, debounce_time_ms: Optional[float] = 2, args: Optional[Tuple] = None, include_trigger_time:
     Optional[bool] = False, include_trigger_edge: Optional[bool] = False) -> None:
         """
-        Assigns a callback to an input pin. If enabled, TriggerTime is a float representing the time the trigger occurred since unix time epoch. TriggerEdge is an enum representing the edge that triggered the
+        Assigns a callback to an input pin. Callbacks run on a background thread (one per pin), so they can safely call
+        other GPIOManager methods, including unassigning themselves. If enabled, TriggerTime is a float representing the time the trigger occurred since unix time epoch. TriggerEdge is an enum representing the edge that triggered the
         callback (gpio_manager.TriggerEdge.[RISING, FALLING]). You can assign more than one callback to each pin by calling this function multiple times with different 
         callbacks. (Note) The debounce time is only assigned the first time a callback is assigned to a pin. If you want to change the debounce time, you must unassign the 
         callback and reassign it with the new debounce time.
@@ -104,8 +105,10 @@ class GPIOManager:
     def wait_for_edge(self, pin_num: int, trigger_edge: Optional[TriggerEdge] = TriggerEdge.BOTH, timeout_ms:
     Optional[float] = None, debounce_ms: Optional[float] = 2) -> None:
         """
-        Waits for an edge on the assigned pin. This function block for the given timeout, or waits forever if it is 
-        set to a negative number or None.
+        Waits for an edge on the assigned pin. This function blocks for the given timeout, or waits forever if it is
+        set to a negative number or None. Other Python threads and pins keep working while it waits, and Ctrl+C
+        interrupts the wait.
+        Pins with callbacks assigned can't be waited on (raises ValueError), since waiting would disable their callbacks.
 
         :param pin_num: The GPIO pin.
         :param trigger_edge: The trigger type (set using gpio_manager.TriggerEdge.[RISING, FALLING, BOTH]).
@@ -192,5 +195,75 @@ class GPIOManager:
     def cleanup(self) -> None:
         """
         Cleans up the GPIO pins by setting all output pins to low and clearing all interrupts.
+        """
+        ...
+
+    def toggle_output_pin(self, pin_num: int) -> None:
+        """
+        Inverts the state of an output pin.
+
+        :param pin_num: The GPIO pin.
+        """
+        ...
+
+    def get_output_pin_state(self, pin_num: int) -> PinState:
+        """
+        Returns the logic state an output pin is currently set to.
+
+        :param pin_num: The GPIO pin.
+        :return: The pin's logic state.
+        """
+        ...
+
+    def set_pull_resistor(self, pin_num: int, pull_resistor_state: InternPullResistorState) -> None:
+        """
+        Changes the internal pull resistor of an input pin.
+
+        :param pin_num: The GPIO pin.
+        :param pull_resistor_state: The new pull resistor state.
+        """
+        ...
+
+    def get_pin_mode(self, pin_num: int) -> PinMode:
+        """
+        Returns the function currently selected for any GPIO pin, including pins not managed by this library
+        (e.g. pins used by SPI, I2C or UART).
+
+        :param pin_num: The GPIO pin.
+        :return: The pin mode.
+        """
+        ...
+
+    def read_pin_level(self, pin_num: int) -> bool:
+        """
+        Returns the raw voltage level (True = high) of any GPIO pin without configuring it.
+        Unlike get_pin, this ignores the pin's logic level setting.
+
+        :param pin_num: The GPIO pin.
+        :return: True if the pin is high.
+        """
+        ...
+
+    def set_pin_mode(self, pin_num: int, mode: PinMode) -> None:
+        """
+        Selects the function of a GPIO pin that isn't managed by this library, e.g. to route a pin to an alternate
+        function (ALT0-ALT8). The pin keeps this mode after the program exits.
+
+        :param pin_num: The GPIO pin.
+        :param mode: The mode to select.
+        """
+        ...
+
+    def wait_for_edges(self, pin_nums: List[int], trigger_edge: TriggerEdge = TriggerEdge.BOTH,
+                       timeout_ms: Optional[float] = None, debounce_ms: Optional[float] = 2) -> Optional[Tuple[int, TriggerEdge]]:
+        """
+        Waits for an edge on any of the given input pins. Pins with callbacks assigned can't be waited on.
+        Other Python threads and pins keep working while it waits, and Ctrl+C interrupts the wait.
+
+        :param pin_nums: The input pins to watch.
+        :param trigger_edge: The edge(s) to wait for (default BOTH).
+        :param timeout_ms: The timeout in milliseconds (None waits forever).
+        :param debounce_ms: The debounce time in milliseconds.
+        :return: (pin_num, TriggerEdge) of the first edge detected, or None if the timeout elapsed.
         """
         ...

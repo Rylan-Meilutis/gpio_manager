@@ -13,6 +13,7 @@ The following enums are used in this class. See the `Enums <enums.html>`_ page f
 - `PinState`
 - `LogicLevel`
 - `TriggerEdge`
+- `PinMode`
 
 GPIOManager Class
 -----------------
@@ -45,7 +46,8 @@ Methods
 - **assign_callback**:
    Assigns a callback function to an input pin. If enabled, TriggerTime is a float representing the time the trigger occurred since unix time epoch. TriggerEdge is an enum
    representing the edge that triggered the callback (gpio_manager.TriggerEdge.[RISING, FALLING]). You can assign multiple callbacks to the same pin. (Note) The debounce time is
-    only assigned the first time a callback is assigned to a pin. If you want to change the debounce time, you must unassign the callback and reassign it with the new debounce time.
+   only assigned the first time a callback is assigned to a pin. If you want to change the debounce time, you must unassign the callback and reassign it with the new debounce time.
+   Callbacks run on a background thread (one per pin), so they can safely call other GPIOManager methods, including unassigning themselves.
 
    **Parameters**:
 
@@ -164,7 +166,9 @@ Methods
 
 
 - **wait_for_edge**:
-   Waits for an edge trigger on an input pin.
+   Waits for an edge trigger on an input pin. Other Python threads and pins keep working while it waits, and Ctrl+C
+   interrupts the wait.
+   Pins with callbacks assigned can't be waited on (raises ValueError), since waiting would disable their callbacks.
 
    **Parameters**:
 
@@ -265,3 +269,68 @@ Methods
 
        GPIO_manager.cleanup()
 
+- **toggle_output_pin**:
+   Inverts the state of an output pin.
+
+   **Example**::
+
+       GPIO_manager.toggle_output_pin(pin_num=25)
+
+- **get_output_pin_state**:
+   Returns the logic state (`PinState`) an output pin is currently set to.
+
+   **Example**::
+
+       state = GPIO_manager.get_output_pin_state(pin_num=25)
+
+- **set_pull_resistor**:
+   Changes the internal pull resistor of an input pin.
+
+   **Example**::
+
+       GPIO_manager.set_pull_resistor(pin_num=18, pull_resistor_state=gpio_manager.InternPullResistorState.PULLUP)
+
+- **get_pin_mode**:
+   Returns the function (`PinMode`) currently selected for any pin, including pins not managed by this library.
+
+   **Example**::
+
+       mode = GPIO_manager.get_pin_mode(pin_num=14)   # PinMode.ALT0 when the UART is enabled on a Pi 4
+
+- **read_pin_level**:
+   Returns the raw voltage level (True = high) of any pin without configuring it. Ignores the pin's logic level.
+
+   **Example**::
+
+       is_high = GPIO_manager.read_pin_level(pin_num=4)
+
+- **set_pin_mode**:
+   Selects the function of a pin that isn't managed by this library, e.g. an alternate function (ALT0-ALT8).
+   The pin keeps this mode after the program exits.
+
+   **Example**::
+
+       GPIO_manager.set_pin_mode(pin_num=14, mode=gpio_manager.PinMode.ALT0)
+
+- **wait_for_edges**:
+   Waits for an edge on any of several input pins. Pins with callbacks assigned can't be waited on.
+   Other Python threads and pins keep working while it waits, and Ctrl+C interrupts the wait.
+
+   **Parameters**:
+
+   - `pin_nums` (List[int]): The input pins to watch.
+
+   - `trigger_edge` (TriggerEdge): **Default**: TriggerEdge.BOTH.
+
+   - `timeout_ms` (Optional[float]): **Default**: None (wait forever).
+
+   - `debounce_ms` (Optional[float]): **Default**: 2.
+
+   **Returns**:
+   - (Optional[Tuple[int, TriggerEdge]]): The pin and edge of the first event, or None on timeout.
+
+   **Example**::
+
+       result = GPIO_manager.wait_for_edges([17, 27], timeout_ms=5000)
+       if result is not None:
+           pin, edge = result

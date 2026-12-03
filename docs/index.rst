@@ -14,6 +14,9 @@ GPIO Manager Documentation
    gpio_manager.rst
    pwm_manager.rst
    i2c_manager.rst
+   spi_manager.rst
+   uart_manager.rst
+   device_info.rst
    examples.rst
 
 

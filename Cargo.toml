@@ -1,15 +1,15 @@
 [package]
 name = "gpio_manager"
-version = "3.2.1"
+version = "3.3.0"
 edition = "2021"
 include = ["src/**/*.rs", "Cargo.toml", "Cargo.lock", "README.md", "gpio_manager.pyi"]
 authors = ["Rylan Meilutis <rylan.meilutis@gmail.com>"]
-description = "Rust bindings for the rppal crate to manage GPIO pins on a Raspberry Pi."
-license = "MIT"
+description = "Rust bindings for the rppal crate to manage GPIO, PWM, I2C, SPI and UART on a Raspberry Pi."
+license = "GNU GENERAL PUBLIC LICENSE"
 
 [dependencies]
-pyo3 = { version = "0.22", features = ["extension-module", "gil-refs"] }
-once_cell = "1.20"  # Add once_cell to manage the singleton
+pyo3 = { version = "0.30", features = ["extension-module"] }
+once_cell = "1.21"  # Add once_cell to manage the singleton
 rppal = { git = "https://gitlab.rylanswebsite.com/rylan-meilutis/rppal.git", branch = "main" }
 
 libc = "0.2"
