@@ -10,10 +10,12 @@ Enums
 The following enums are used in this class. See the `Enums <enums.html>`_ page for details:
 
 - `LogicLevel`
+- `PWMPolarity`
 
 PWMManager Class
 ----------------
-The `PWMManager` class provides methods to control the hardware PWM channels (BCM Pin 18, and Pin 19).
+The `PWMManager` class provides methods to control the hardware PWM channels. On a Raspberry Pi 5 channels 0-3 are
+BCM pins 12, 13, 18 and 19; on other models channels 0-1 are BCM pins 18 and 19.
 
 Methods
 -------
@@ -219,3 +221,37 @@ Methods
 
         PWM_manager.cleanup()
 
+- **setup_custom_pwm_channel**:
+   Sets up a PWM channel on a specific pwmchip device and channel index
+   (``/sys/class/pwm/pwmchip<pwmchip>/pwm<index>``), for non-standard PWM configurations. The pin must already be
+   routed to the PWM peripheral (e.g. with a device tree overlay). Takes the same timing, `logic_level` and
+   `reset_on_exit` parameters as `setup_pwm_channel`.
+
+   **Parameters**:
+
+   - `channel_num` (int): The id used for this channel in all other PWMManager methods.
+
+   - `pwmchip` (int): The pwmchip device number.
+
+   - `index` (int): The channel index on the pwmchip.
+
+   **Example**::
+
+        PWM_manager.setup_custom_pwm_channel(channel_num=10, pwmchip=2, index=0, frequency_hz=50, duty_cycle=7.5)
+
+- **is_enabled**:
+   Returns True if the channel is currently outputting a signal.
+
+   **Example**::
+
+        running = PWM_manager.is_enabled(channel_num=0)
+
+- **set_polarity** / **get_polarity**:
+   Sets or returns the polarity (`PWMPolarity`) of the channel. Some kernels only allow changing it while the
+   channel is stopped.
+
+   **Example**::
+
+        PWM_manager.stop_pwm_channel(0)
+        PWM_manager.set_polarity(0, gpio_manager.PWMPolarity.INVERSE)
+        PWM_manager.start_pwm_channel(0)

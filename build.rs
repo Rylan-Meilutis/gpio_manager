@@ -13,7 +13,7 @@ fn main() {
     if !Path::new(repo_dir).exists() {
         println!("Cloning the utils repository...");
         Command::new("git")
-            .args(&["clone", repo_url])
+            .args(["clone", repo_url])
             .status()
             .expect("Failed to clone the repository");
     }
@@ -49,14 +49,18 @@ fn main() {
 
     let pyi_parts_dir = Path::new("pyi_stubs");
     let output_pyi = Path::new("gpio_manager.pyi");
-    let mut combined = File::create(&output_pyi).expect("Could not create output .pyi file");
+    let mut combined = File::create(output_pyi).expect("Could not create output .pyi file");
 
-    for entry in fs::read_dir(pyi_parts_dir).expect("Failed to read pyi_parts directory") {
-        let entry = entry.expect("Failed to read directory entry");
-        let path = entry.path();
-        if path.extension().and_then(|ext| ext.to_str()) == Some("pyi") {
-            let contents = fs::read_to_string(path).expect("Failed to read .pyi part");
-            writeln!(combined, "{}", contents).expect("Failed to write to combined .pyi");
-        }
+    // Sort so the combined stub is deterministic, with the module docstring/enums (common.pyi) first
+    let mut parts: Vec<_> = fs::read_dir(pyi_parts_dir)
+        .expect("Failed to read pyi_parts directory")
+        .map(|entry| entry.expect("Failed to read directory entry").path())
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("pyi"))
+        .collect();
+    parts.sort_by_key(|path| (path.file_name() != Some(std::ffi::OsStr::new("common.pyi")), path.clone()));
+
+    for path in parts {
+        let contents = fs::read_to_string(path).expect("Failed to read .pyi part");
+        writeln!(combined, "{}", contents).expect("Failed to write to combined .pyi");
     }
 }

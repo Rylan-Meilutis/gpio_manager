@@ -324,3 +324,65 @@ I2CManager Examples
     # Close the I2C bus
     i2c.close()
 
+
+
+SPIManager Examples
+-------------------
+
+- **Reading an MCP3008 ADC**::
+
+    import gpio_manager
+
+    spi = gpio_manager.SPIManager()
+    spi.open(bus=0, slave_select=0, clock_speed_hz=1_000_000)
+
+    def read_adc(channel):
+        # Start bit, single-ended mode + channel, padding byte
+        response = spi.transfer(bytes([0x01, (0x08 | channel) << 4, 0x00]))
+        return ((response[1] & 0x03) << 8) | response[2]
+
+    print("Channel 0:", read_adc(0))
+    spi.close()
+
+- **Two devices on different chip selects**::
+
+    import gpio_manager
+
+    spi = gpio_manager.SPIManager()
+    spi.open(slave_select=0)
+    spi.open(slave_select=1, mode=gpio_manager.SPIMode.MODE3)
+
+    spi.write(b'\x01\x02', slave_select=0)
+    device_id = spi.write_read(b'\x9F', 3, slave_select=1)
+
+    spi.cleanup()
+
+
+UARTManager Examples
+--------------------
+
+- **Line based communication on the GPIO serial port**::
+
+    import gpio_manager
+
+    uart = gpio_manager.UARTManager()
+    uart.open(baud_rate=9600)
+
+    uart.write(b'PING\n')
+    reply = uart.read_until(b'\n', timeout_ms=1000)
+    print("Reply:", reply)
+
+    uart.close()
+
+- **Reading from a USB serial adapter**::
+
+    import gpio_manager
+
+    uart = gpio_manager.UARTManager()
+    uart.open(port="/dev/ttyUSB0", baud_rate=115200)
+
+    uart.flush(gpio_manager.UARTQueue.INPUT)
+    data = uart.read(32, timeout_ms=500)
+    print("Received", len(data), "bytes:", data)
+
+    uart.close(port="/dev/ttyUSB0")

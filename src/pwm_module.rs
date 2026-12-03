@@ -31,12 +31,42 @@ fn hw_pwm_setup(pin: usize, command: &str) -> std::io::Result<()> {
 }
 
 
-#[pyclass(eq, eq_int)]
-#[derive(Clone, Copy, Eq, PartialEq)]
+#[pyclass(eq, eq_int, from_py_object)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Enumeration for PWM Polarity.
 pub enum PWMPolarity {
     NORMAL,
     INVERSE,
+}
+
+
+impl From<Polarity> for PWMPolarity {
+    fn from(polarity: Polarity) -> Self {
+        match polarity {
+            Polarity::Normal => PWMPolarity::NORMAL,
+            Polarity::Inverse => PWMPolarity::INVERSE,
+        }
+    }
+}
+
+
+/// Returns the BCM GPIO pin that drives a standard hardware PWM channel on this Pi model.
+fn channel_to_pin(channel_num: u8) -> Option<u8> {
+    let is_pi5 = matches!(DeviceInfo::new().map(|info| info.model()), Ok(Model::RaspberryPi5));
+    match (is_pi5, channel_num) {
+        (true, 0) => Some(12),
+        (true, 1) => Some(13),
+        (true, 2) => Some(18),
+        (true, 3) => Some(19),
+        (false, 0) => Some(18),
+        (false, 1) => Some(19),
+        _ => None,
+    }
+}
+
+
+fn pwm_err(action: &str, e: rppal::pwm::Error) -> PyErr {
+    PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("Failed to {}: {}", action, e))
 }
 
 
@@ -70,6 +100,8 @@ static PWM_MANAGER: Lazy<Arc<Mutex<PWMManager>>> = Lazy::new(|| {
 /// ```
 pub struct PWMManager {
     pwm_channels: Arc<Mutex<HashMap<u8, Arc<Mutex<Pwm>>>>>,
+    /// Channels created with setup_custom_pwm_channel (no known GPIO pin mapping).
+    custom_channels: Arc<Mutex<std::collections::HashSet<u8>>>,
 }
 
 
@@ -78,6 +110,7 @@ impl PWMManager {
     fn new_singleton() -> PyResult<Self> {
         Ok(Self {
             pwm_channels: Arc::new(Mutex::new(HashMap::new())),
+            custom_channels: Arc::new(Mutex::new(std::collections::HashSet::new())),
         })
     }
 
@@ -85,6 +118,7 @@ impl PWMManager {
         let manager = PWM_MANAGER.lock().unwrap();
         Py::new(py, PWMManager {
             pwm_channels: Arc::clone(&manager.pwm_channels),
+            custom_channels: Arc::clone(&manager.custom_channels),
         })
     }
 
@@ -94,11 +128,8 @@ impl PWMManager {
 
     pub fn is_pin_pwm(&self, pin_num: u8) -> bool {
         let pwm_channels = self.pwm_channels.lock().unwrap();
-        match pin_num {
-            18 => { if let Some(_) = pwm_channels.get(&0) { true } else { false } }
-            19 => { if let Some(_) = pwm_channels.get(&1) { true } else { false } }
-            _ => false,
-        }
+        let custom_channels = self.custom_channels.lock().unwrap();
+        pwm_channels.keys().any(|&channel_num| !custom_channels.contains(&channel_num) && channel_to_pin(channel_num) == Some(pin_num))
     }
 }
 
@@ -128,6 +159,7 @@ impl PWMManager {
     /// ```python
     /// pwm_manager.setup_pwm_channel(0, frequency_hz=100, duty_cycle=0.5, polarity=pwm_manager.PWMPolarity.NORMAL)
     /// ```
+    #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (channel_num, frequency_hz = None, duty_cycle = None, period_ms = None, pulse_width_ms = None, logic_level = LogicLevel::HIGH, 
     reset_on_exit = true))]
     fn setup_pwm_channel(&self, channel_num: u8, frequency_hz: Option<f64>, duty_cycle: Option<f64>, period_ms: Option<f64>, pulse_width_ms:
@@ -284,6 +316,7 @@ impl PWMManager {
         self.set_reset_on_exit(channel_num, true)?;
         self.stop_pwm_channel(channel_num)?;
 
+        self.custom_channels.lock().unwrap().remove(&channel_num);
         let mut pwm_channels = self.pwm_channels.lock().unwrap();
         if pwm_channels.remove(&channel_num).is_some() {
             Ok(())
@@ -436,7 +469,7 @@ impl PWMManager {
         if let Some(pwm_arc) = pwm_channels.get(&channel_num) {
             let pwm = pwm_arc.lock().unwrap();
             if let Ok(pulse_width) = pwm.pulse_width() {
-                Ok(pulse_width.as_secs_f64())
+                Ok(pulse_width.as_secs_f64() * 1000f64)
             } else {
                 Err(PyErr::new::<pyo3::exceptions::PyRuntimeError, _>("Failed to get PWM frequency"))
             }
@@ -474,6 +507,64 @@ impl PWMManager {
         }
     }
 
+
+    /// Sets up a PWM channel on a specific pwmchip device and channel index, for boards or overlays with
+    /// non-standard PWM configurations. The pin must already be routed to the PWM peripheral (e.g. with a
+    /// device tree overlay). `channel_num` is the id used for this channel in all other PWMManager methods.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (channel_num, pwmchip, index, frequency_hz = None, duty_cycle = None, period_ms = None, pulse_width_ms = None,
+    logic_level = LogicLevel::HIGH, reset_on_exit = true))]
+    fn setup_custom_pwm_channel(&self, channel_num: u8, pwmchip: u8, index: u8, frequency_hz: Option<f64>, duty_cycle: Option<f64>,
+                                period_ms: Option<f64>, pulse_width_ms: Option<f64>, logic_level: LogicLevel, reset_on_exit: bool) -> PyResult<()> {
+        check_pwm_values(&frequency_hz, &duty_cycle, &period_ms, &pulse_width_ms)?;
+        let mut pwm_channels = self.pwm_channels.lock().unwrap();
+        if pwm_channels.contains_key(&channel_num) {
+            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>("PWM channel already initialized"));
+        }
+        let (frequency, duty_cycle_percent) = compute_pwm_values(&frequency_hz, &duty_cycle, &period_ms, &pulse_width_ms);
+        if pulse_width_ms.is_some() && pulse_width_ms.unwrap() / 1000f64 > 1f64 / frequency {
+            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>("Pulse width must be less than period (pwm not setup"));
+        }
+        let polarity = match logic_level {
+            LogicLevel::HIGH => Polarity::Normal,
+            LogicLevel::LOW => Polarity::Inverse,
+        };
+        let mut pwm = Pwm::with_pwmchip(pwmchip, index).map_err(|e| pwm_err(&format!("open pwmchip{} channel {}", pwmchip, index), e))?;
+        pwm.disable().map_err(|e| pwm_err("disable PWM channel", e))?;
+        pwm.set_polarity(polarity).map_err(|e| pwm_err("set polarity", e))?;
+        pwm.set_frequency(frequency, duty_cycle_percent / 100f64).map_err(|e| pwm_err("set frequency", e))?;
+        pwm.set_reset_on_drop(reset_on_exit);
+        pwm_channels.insert(channel_num, Arc::new(Mutex::new(pwm)));
+        self.custom_channels.lock().unwrap().insert(channel_num);
+        Ok(())
+    }
+
+    /// Returns True if the PWM channel is currently outputting a signal.
+    #[pyo3(signature = (channel_num))]
+    fn is_enabled(&self, channel_num: u8) -> PyResult<bool> {
+        let pwm_channels = self.pwm_channels.lock().unwrap();
+        let pwm = pwm_channels.get(&channel_num).ok_or_else(|| PyErr::new::<pyo3::exceptions::PyValueError, _>("PWM channel not initialized"))?;
+        let enabled = pwm.lock().unwrap().is_enabled();
+        enabled.map_err(|e| pwm_err("get enabled state", e))
+    }
+
+    /// Sets the polarity of the PWM channel. Some kernels only allow this while the channel is stopped.
+    #[pyo3(signature = (channel_num, polarity))]
+    fn set_polarity(&self, channel_num: u8, polarity: PWMPolarity) -> PyResult<()> {
+        let pwm_channels = self.pwm_channels.lock().unwrap();
+        let pwm = pwm_channels.get(&channel_num).ok_or_else(|| PyErr::new::<pyo3::exceptions::PyValueError, _>("PWM channel not initialized"))?;
+        let result = pwm.lock().unwrap().set_polarity(polarity.into());
+        result.map_err(|e| pwm_err("set polarity", e))
+    }
+
+    /// Returns the polarity of the PWM channel.
+    #[pyo3(signature = (channel_num))]
+    fn get_polarity(&self, channel_num: u8) -> PyResult<PWMPolarity> {
+        let pwm_channels = self.pwm_channels.lock().unwrap();
+        let pwm = pwm_channels.get(&channel_num).ok_or_else(|| PyErr::new::<pyo3::exceptions::PyValueError, _>("PWM channel not initialized"))?;
+        let polarity = pwm.lock().unwrap().polarity();
+        polarity.map(PWMPolarity::from).map_err(|e| pwm_err("get polarity", e))
+    }
 
     #[pyo3(signature = ())]
     fn cleanup(&self) -> PyResult<()> {

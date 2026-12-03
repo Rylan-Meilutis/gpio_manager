@@ -2,7 +2,7 @@
 gpio_manager
 
 A comprehensive library for managing GPIO operations, including input/output control,
-PWM management, I2C communication, and support for edge-triggered callbacks with debounce.
+PWM management, I2C, SPI and UART communication, and support for edge-triggered callbacks with debounce.
 Suitable for all Raspberry Pi models.
 
 Classes:
@@ -13,8 +13,14 @@ Classes:
 
 - I2CManager: Provides I2C communication functions for interacting with I2C devices.
 
-- Enums: Defines enums such as PinState, LogicLevel, InternPullResistorState, and TriggerEdge for easy configuration
-of pin states and edge triggers.
+- SPIManager: Provides SPI communication functions for interacting with SPI devices.
+
+- UARTManager: Provides serial (UART) communication functions.
+
+- DeviceInfo: Identifies the Raspberry Pi model and SoC.
+
+- Enums: Defines enums such as PinState, LogicLevel, InternPullResistorState, TriggerEdge, SPIMode and UARTParity
+for easy configuration of pins, edge triggers and buses.
 
 Example usage:
     from gpio_manager import GPIOManager
@@ -82,3 +88,37 @@ class TriggerEdge:
     """
     Trigger on both edges (Default).
     """
+
+
+class PinMode:
+    """Enum representing the function selected for a GPIO pin."""
+    INPUT: 'PinMode'
+    OUTPUT: 'PinMode'
+    ALT0: 'PinMode'
+    ALT1: 'PinMode'
+    ALT2: 'PinMode'
+    ALT3: 'PinMode'
+    ALT4: 'PinMode'
+    ALT5: 'PinMode'
+    ALT6: 'PinMode'
+    ALT7: 'PinMode'
+    ALT8: 'PinMode'
+    NULL: 'PinMode'
+    """
+    No function selected (Raspberry Pi 5 only).
+    """
+
+
+class DeviceInfo:
+    """Information about the Raspberry Pi the program is running on. Raises RuntimeError on unsupported hardware."""
+    model: str
+    """
+    The Raspberry Pi model, e.g. "Raspberry Pi 5".
+    """
+    soc: str
+    """
+    The system on chip, e.g. "BCM2712".
+    """
+
+    def __init__(self) -> None:
+        ...

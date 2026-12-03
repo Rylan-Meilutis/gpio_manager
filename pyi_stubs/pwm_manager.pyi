@@ -1,3 +1,18 @@
+from typing import Optional
+
+
+class PWMPolarity:
+    """Enum representing the polarity of a hardware PWM signal."""
+    NORMAL: 'PWMPolarity'
+    """
+    The signal is high for the duty cycle (Default).
+    """
+    INVERSE: 'PWMPolarity'
+    """
+    The signal is low for the duty cycle.
+    """
+
+
 class PWMManager:
     """PWMManager provides methods to manage PWM channels."""
 
@@ -137,3 +152,49 @@ class PWMManager:
         """
         Sets all PWM channels to the disabled state and clears them from the set list
         """
+
+    def setup_custom_pwm_channel(self, channel_num: int, pwmchip: int, index: int, frequency_hz: Optional[float] = None,
+                                 duty_cycle: Optional[float] = None, period_ms: Optional[float] = None,
+                                 pulse_width_ms: Optional[float] = None,
+                                 logic_level: LogicLevel = LogicLevel.HIGH, reset_on_exit: bool = True) -> None:
+        """
+        Sets up a PWM channel on a specific pwmchip device and channel index (/sys/class/pwm/pwmchip<pwmchip>/pwm<index>),
+        for boards or overlays with non-standard PWM configurations. The pin must already be routed to the PWM
+        peripheral (e.g. with a device tree overlay).
+
+        :param channel_num: The id used for this channel in all other PWMManager methods.
+        :param pwmchip: The pwmchip device number.
+        :param index: The channel index on the pwmchip.
+        :param frequency_hz: The frequency in Hertz.
+        :param duty_cycle: The duty cycle (0 to 100).
+        :param period_ms: The period in milliseconds.
+        :param pulse_width_ms: The pulse width in milliseconds.
+        :param logic_level: The logic level of the PWM signal.
+        :param reset_on_exit: If True, the PWM channel will be reset when the program exits.
+        """
+        ...
+
+    def is_enabled(self, channel_num: int) -> bool:
+        """
+        Returns True if the PWM channel is currently outputting a signal.
+
+        :param channel_num: The PWM channel number.
+        """
+        ...
+
+    def set_polarity(self, channel_num: int, polarity: PWMPolarity) -> None:
+        """
+        Sets the polarity of the PWM channel. Some kernels only allow this while the channel is stopped.
+
+        :param channel_num: The PWM channel number.
+        :param polarity: The new polarity.
+        """
+        ...
+
+    def get_polarity(self, channel_num: int) -> PWMPolarity:
+        """
+        Returns the polarity of the PWM channel.
+
+        :param channel_num: The PWM channel number.
+        """
+        ...

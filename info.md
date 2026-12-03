@@ -3,8 +3,7 @@
 - These are rust bindings around
   the [RPPAL - Raspberry Pi Peripheral Access Library](https://github.com/golemparts/rppal) crate that gives access to
   gpio, pwm, spi, and more.
-  As of current, the gpio, i2c, and pwm portions are tested and working.
-  Support for the other functions may come later on.
+  The gpio, pwm, i2c, spi, and uart peripherals are all supported.
 - These bindings allow you to call the rust code from python in a way that looks like any other python object
 
 ## Features
@@ -15,6 +14,9 @@
 - Allows for setting up pins as input or output
 - Supports hardware PWM
 - Supports I2C
+- Supports SPI (multiple buses and chip selects)
+- Supports UART (GPIO serial port and USB serial adapters)
+- Supports SMBus, pin alternate functions, and Raspberry Pi model detection
 - Works with multiple pi versions and multiple OS's
 
 
@@ -25,8 +27,3 @@
 ## Warranty
 
 - This library is provided as is and is not guaranteed to work in all cases.
-
-## Coming Soon
-
-- Support for UART
-- support for SPI

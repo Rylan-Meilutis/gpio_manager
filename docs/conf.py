@@ -11,9 +11,9 @@ import os
 sys.path.insert(0, os.path.abspath('..'))  # Add the project root to the path
 
 project = 'gpio-manager'
-copyright = '2025, Rylan Meilutis'
+copyright = '2026, Rylan Meilutis'
 author = 'Rylan Meilutis'
-release = '3.2.2'
+release = '3.3.0'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
