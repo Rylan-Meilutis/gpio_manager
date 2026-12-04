@@ -31,34 +31,6 @@ build-arm32:
   script:
     - chmod +x ci_build.sh && ./ci_build.sh
 
-build-bullseye-aarch64:
-  rules:
-    - if: '$CI_COMMIT_TAG'
-  stage: build
-  image:
-    name: registry.gitlab.rylanswebsite.com/rylan-meilutis/rust-docker-builder:bullseye-arm64
-    docker:
-      platform: linux/arm64/v8
-  variables:
-    CARGO_BUILD_TARGET: aarch64-unknown-linux-gnu
-    CARGO_BUILD_JOBS: 1
-  script:
-    - chmod +x ci_build.sh && ./ci_build.sh
-
-build-bullseye-arm32:
-  rules:
-    - if: '$CI_COMMIT_TAG'
-  stage: build
-  image:
-    name: registry.gitlab.rylanswebsite.com/rylan-meilutis/rust-docker-builder:bullseye-arm32
-    docker:
-      platform: linux/arm/v7
-  variables:
-    CARGO_BUILD_TARGET: armv7-unknown-linux-gnueabihf
-    CARGO_BUILD_JOBS: 1
-  script:
-    - chmod +x ci_build.sh && ./ci_build.sh
-
 sast:
   stage: test
 include:
