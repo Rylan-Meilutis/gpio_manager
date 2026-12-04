@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.abspath('..'))  # Add the project root to the path
 project = 'gpio-manager'
 copyright = '2026, Rylan Meilutis'
 author = 'Rylan Meilutis'
-release = '3.3.1'
+release = '3.3.2'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
