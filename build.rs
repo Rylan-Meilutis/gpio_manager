@@ -20,7 +20,12 @@ fn main() {
     println!("Building pinctrl...");
     let pinctrl_src = format!("{}/pinctrl", repo_dir);
     let pinctrl_build = format!("{}/pinctrl/build", repo_dir);
-    run(Command::new("cmake").args(["-S", &pinctrl_src, "-B", &pinctrl_build]), "configure pinctrl");
+    // pinctrl is embedded in the wheel and run at runtime, so link it statically: it then runs on any
+    // Linux system no matter which glibc version it was built against.
+    run(
+        Command::new("cmake").args(["-S", &pinctrl_src, "-B", &pinctrl_build, "-DCMAKE_EXE_LINKER_FLAGS=-static"]),
+        "configure pinctrl",
+    );
     run(Command::new("cmake").args(["--build", &pinctrl_build, "--target", "pinctrl"]), "build pinctrl");
 
     // Create the assets directory if it doesn't exist
