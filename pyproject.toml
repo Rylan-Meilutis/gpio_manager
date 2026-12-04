@@ -1,6 +1,6 @@
 [project]
 name = "gpio_manager"
-version = "3.3.0"
+version = "3.3.1"
 description = "Rust bindings for the rppal crate to manage GPIO, PWM, I2C, SPI and UART on a Raspberry Pi."
 readme = "info.md"
 requires-python = ">=3.9"
