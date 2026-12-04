@@ -12,36 +12,24 @@ fn main() {
     // Clone the repository
     if !Path::new(repo_dir).exists() {
         println!("Cloning the utils repository...");
-        Command::new("git")
-            .args(["clone", repo_url])
-            .status()
-            .expect("Failed to clone the repository");
+        run(Command::new("git").args(["clone", "--depth", "1", repo_url, repo_dir]), "clone the utils repository");
     }
 
-    // Build pinctrl from the utils repo
+    // Build only the pinctrl project. Configuring the whole utils repo would also require the
+    // dependencies of every other tool in it (e.g. curses), which can change upstream at any time.
     println!("Building pinctrl...");
-
-    Command::new("cmake")
-        .arg("CMakeLists.txt")
-        .current_dir(repo_dir)
-        .status()
-        .expect("Failed to build pinctrl");
-
-    Command::new("make")
-        .arg("pinctrl")
-        .current_dir(repo_dir)
-        .status()
-        .expect("Failed to build pinctrl");
+    let pinctrl_src = format!("{}/pinctrl", repo_dir);
+    let pinctrl_build = format!("{}/pinctrl/build", repo_dir);
+    run(Command::new("cmake").args(["-S", &pinctrl_src, "-B", &pinctrl_build]), "configure pinctrl");
+    run(Command::new("cmake").args(["--build", &pinctrl_build, "--target", "pinctrl"]), "build pinctrl");
 
     // Create the assets directory if it doesn't exist
-    fs::create_dir_all(assets_dir).unwrap();
+    fs::create_dir_all(assets_dir).expect("Failed to create the assets directory");
 
-    // Move the compiled pinctrl binary to the assets directory
-    println!("Moving pinctrl to the assets directory...");
-    fs::rename(
-        format!("{}/pinctrl/pinctrl", repo_dir),
-        format!("{}/pinctrl", assets_dir),
-    ).unwrap();
+    // Copy the compiled pinctrl binary to the assets directory
+    println!("Copying pinctrl to the assets directory...");
+    fs::copy(format!("{}/pinctrl", pinctrl_build), format!("{}/pinctrl", assets_dir))
+        .expect("Failed to copy the pinctrl binary to the assets directory");
     println!("pinctrl is now available in the assets directory.");
 
     //remove the utils directory
@@ -62,5 +50,14 @@ fn main() {
     for path in parts {
         let contents = fs::read_to_string(path).expect("Failed to read .pyi part");
         writeln!(combined, "{}", contents).expect("Failed to write to combined .pyi");
+    }
+}
+
+
+/// Runs a command and panics with a clear message if it can't be started or exits unsuccessfully.
+fn run(command: &mut Command, action: &str) {
+    let status = command.status().unwrap_or_else(|e| panic!("Failed to {}: could not run {:?}: {}", action, command, e));
+    if !status.success() {
+        panic!("Failed to {}: {:?} exited with {}", action, command, status);
     }
 }
