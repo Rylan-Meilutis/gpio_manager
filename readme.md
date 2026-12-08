@@ -10,6 +10,15 @@ or if you have installed uv
 uv pip install --upgrade gpio-manager
 ```
 
+## Requirements
+
+- A Raspberry Pi running Linux (any kernel version, any Raspberry Pi OS release from the last decade, or another distro)
+- 64-bit (aarch64) or 32-bit (armv7l) ARM
+- CPython 3.9 or newer (tested on 3.9 - 3.15)
+
+Prebuilt wheels are published for both architectures. Each wheel uses the stable Python ABI (abi3), so it works on
+every Python version from 3.9 on, including future releases, and no compiler is needed.
+
 ## Usage and Documentation
 - for examples and documentation, see the [documentation](https://gpio-manager.readthedocs.io/en/latest/index.html)
 
